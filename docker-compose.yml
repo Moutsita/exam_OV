@@ -1,0 +1,97 @@
+services:
+  # 1. Base de données PostgreSQL (Exigence: Base de données relationnelle)
+  db:
+    image: postgres:15
+    container_name: dit_postgres
+    environment:
+      POSTGRES_USER: user_dit
+      POSTGRES_PASSWORD: password_dit
+      POSTGRES_DB: library_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # Persistance des données
+    networks:
+      - dit-network
+
+  # 2. Service Livres (Exigence: Microservice 1)
+  books-service:
+    build:
+      context: .
+      dockerfile: ./services/books/Dockerfile
+    container_name: service_livres
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql://user_dit:password_dit@db:5432/library_db
+    depends_on:
+      - db
+    networks:
+      - dit-network
+
+  # 3. Service Utilisateurs (Exigence: Microservice 2)
+  users-service:
+    build:
+      context: .
+      dockerfile: ./services/users/Dockerfile
+    container_name: service_utilisateurs
+    ports:
+      - "8002:8000"
+    environment:
+      DATABASE_URL: postgresql://user_dit:password_dit@db:5432/library_db
+    depends_on:
+      - db
+    networks:
+      - dit-network
+
+  # 4. Service Emprunts (Exigence: Microservice 3)
+  loans-service:
+    build:
+      context: .
+      dockerfile: ./services/loans/Dockerfile
+    container_name: service_emprunts
+    ports:
+      - "8003:8000"
+    environment:
+      DATABASE_URL: postgresql://user_dit:password_dit@db:5432/library_db
+    depends_on:
+      - db
+    networks:
+      - dit-network
+
+  # 5. Service Recommandation (Exigence: Microservice 4 / API FastAPI)
+  reco-service:
+    build:
+      context: .
+      dockerfile: ./services/recommendation/Dockerfile
+    container_name: service_recommandation
+    ports:
+      - "8004:8000"
+    volumes:
+      - ./services/recommendation/model:/app/model # Volume pour le modèle ML
+    depends_on:
+      - db
+    networks:
+      - dit-network
+
+  # 6. Service Frontend (Exigence: Microservice 5)
+  frontend:
+    build:
+      context: .
+      dockerfile: ./frontend/Dockerfile
+    container_name: frontend_dit
+    ports:
+      - "8080:80"
+    depends_on:
+      - books-service
+      - users-service
+      - loans-service
+      - reco-service
+    networks:
+      - dit-network
+
+# Configuration du réseau et des volumes
+networks:
+  dit-network: # Réseau dédié pour la communication entre services
+    driver: bridge
+
+volumes:
+  postgres_data: # Persistance physique sur ton disque HP
